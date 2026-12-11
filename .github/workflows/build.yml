@@ -1,0 +1,39 @@
+name: Build APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Criar app Android
+        run: |
+          mkdir -p www
+          if [ -f "index.html" ]; then
+            cp "index.html" www/index.html
+          elif [ -f "index (2).html" ]; then
+            cp "index (2).html" www/index.html
+          else
+            echo "Erro: arquivo HTML principal não encontrado na raiz."
+            exit 1
+          fi
+          npm init -y
+          npm i @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Painel Dev" com.painel.dev --web-dir=www
+          npx cap add android
+          npx cap sync android
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET" \/>' "$MANIFEST"
+          fi
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: painel-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
